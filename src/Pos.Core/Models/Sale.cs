@@ -46,6 +46,7 @@ public sealed record Sale
     public string? OriginalReceiptNo { get; init; }
 
     public string Cashier { get; init; } = "";
+    public string Note { get; init; } = "";
     public IReadOnlyList<SaleLine> Lines { get; init; } = Array.Empty<SaleLine>();
     public IReadOnlyList<Payment> Payments { get; init; } = Array.Empty<Payment>();
 
