@@ -24,7 +24,7 @@ try
     {
         case "simulate":
         {
-            var store = new JournalStore(dataDir);
+            using var store = new JournalStore(dataDir);
             var start = DateOnly.Parse(opts.GetValueOrDefault("start", "2025-07-01"), inv);
             var days = int.Parse(opts.GetValueOrDefault("days", "90"), inv);
             var result = new StoreSimulator(store, int.Parse(opts.GetValueOrDefault("seed", "11"), inv)).Run(start, days);

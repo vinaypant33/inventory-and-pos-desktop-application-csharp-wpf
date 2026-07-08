@@ -14,11 +14,14 @@ public sealed class JournalStoreTests : IDisposable
     [Fact]
     public void Journals_replay_into_the_same_state()
     {
-        var t = new TestStore(new JournalStore(_dir)).Stocked();
+        using var first = new JournalStore(_dir);
+        var t = new TestStore(first).Stocked();
         var sale = t.Sell((TestStore.Rice, 3));
         t.Returns.Return(sale.ReceiptNo, new Dictionary<string, int> { ["RICE"] = 1 });
 
-        var reopened = new TestStore(new JournalStore(_dir));
+        // read while the first store still holds the journals open
+        using var second = new JournalStore(_dir);
+        var reopened = new TestStore(second);
         Assert.Equal(18, reopened.Inventory.OnHand("RICE"));
         Assert.Equal(70m, reopened.Inventory.AverageCost("RICE"));
         Assert.NotNull(reopened.Store.ByReceipt(sale.ReceiptNo));
@@ -29,9 +32,10 @@ public sealed class JournalStoreTests : IDisposable
     [Fact]
     public void A_torn_last_line_is_skipped()
     {
-        new TestStore(new JournalStore(_dir)).Stocked();
+        using (var first = new JournalStore(_dir)) new TestStore(first).Stocked();
         File.AppendAllText(Path.Combine(_dir, "movements.jsonl"), "{\"Sku\":\"RICE\",\"Quan");
-        var reopened = new TestStore(new JournalStore(_dir));
+        using var second = new JournalStore(_dir);
+        var reopened = new TestStore(second);
         Assert.Equal(20, reopened.Inventory.OnHand("RICE"));
     }
 }

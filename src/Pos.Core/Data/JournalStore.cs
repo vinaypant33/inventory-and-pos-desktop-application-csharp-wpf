@@ -11,7 +11,7 @@ namespace Pos.Core.Data;
 /// crash can at worst lose the last line, never rewrite history, and the
 /// journals double as an audit trail.
 /// </summary>
-public sealed class JournalStore : InMemoryStore
+public sealed class JournalStore : InMemoryStore, IDisposable
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -22,6 +22,7 @@ public sealed class JournalStore : InMemoryStore
 
     private readonly string _dir;
     private bool _loading;
+    private StreamWriter? _movementLog, _salesLog;
 
     public JournalStore(string directory)
     {
@@ -48,18 +49,29 @@ public sealed class JournalStore : InMemoryStore
     {
         var list = movements.ToList();
         base.Append(list);
-        if (!_loading) AppendLines(MovementsFile, list);
+        if (!_loading) AppendLines(_movementLog ??= OpenLog(MovementsFile), list);
     }
 
     public override void Add(Sale sale)
     {
         base.Add(sale);
-        if (!_loading) AppendLines(SalesFile, new[] { sale });
+        if (!_loading) AppendLines(_salesLog ??= OpenLog(SalesFile), new[] { sale });
     }
 
-    private static void AppendLines<T>(string path, IEnumerable<T> items)
+    public void Dispose()
     {
-        using var w = new StreamWriter(path, append: true);
+        _movementLog?.Dispose();
+        _salesLog?.Dispose();
+        _movementLog = _salesLog = null;
+    }
+
+    // Keep each journal open for the life of the store: reopening the file for
+    // every sale made a 90-day simulation spend most of its time in file opens.
+    private static StreamWriter OpenLog(string path) =>
+        new(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+
+    private static void AppendLines<T>(StreamWriter w, IEnumerable<T> items)
+    {
         foreach (var item in items) w.WriteLine(JsonSerializer.Serialize(item, Json));
     }
 
@@ -83,7 +95,9 @@ public sealed class JournalStore : InMemoryStore
     private static IEnumerable<T> ReadLines<T>(string path)
     {
         if (!File.Exists(path)) yield break;
-        foreach (var line in File.ReadLines(path))
+        // another store (e.g. the app while the CLI reports) may hold the journal open for appending
+        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        while (reader.ReadLine() is { } line)
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             T? item;
