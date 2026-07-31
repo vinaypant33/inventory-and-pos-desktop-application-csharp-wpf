@@ -2,6 +2,7 @@ using System.Globalization;
 using Pos.Core.Data;
 using Pos.Core.Inventory;
 using Pos.Core.Reports;
+using Pos.Core.Sales;
 using Pos.Core.Simulation;
 
 const string Usage = """
@@ -11,6 +12,7 @@ const string Usage = """
       report    --from 2025-07-01 --to 2025-07-31          sales, margin, categories, GST, payments
       stock     [--low]                                    stock levels and value
       reorder   [--asof 2025-09-28]                        reorder suggestions
+      receipt   --no R20250714-0001                        print a receipt or credit note
     """;
 
 var opts = ParseOptions(args.Skip(1).ToArray());
@@ -67,6 +69,13 @@ try
                                   $"{(s.DaysOfCover?.ToString("0.0", inv) ?? "-"),8} {s.ReorderPoint,6} {s.SuggestedQuantity,6} " +
                                   $"{s.EstimatedCost.ToString("N2", inv),11}");
             Console.WriteLine($"{list.Count} items, estimated cost {list.Sum(s => s.EstimatedCost).ToString("N2", inv)}");
+            break;
+        }
+        case "receipt":
+        {
+            var store = Open(dataDir);
+            var sale = store.ByReceipt(opts["no"]) ?? throw new ArgumentException($"Receipt {opts["no"]} not found.");
+            Console.Write(new ReceiptPrinter().Format(sale));
             break;
         }
         default:
