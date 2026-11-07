@@ -8,8 +8,14 @@
             <TextBlock Text="{Binding DataFolder, StringFormat=Data folder: {0}}" />
         </StatusBar>
         <TabControl Margin="8">
+            <TabItem Header="Point of sale">
+                <views:SaleView DataContext="{Binding Sale}" />
+            </TabItem>
             <TabItem Header="Products &amp; stock">
                 <views:ProductsView DataContext="{Binding Products}" />
+            </TabItem>
+            <TabItem Header="Reports">
+                <views:ReportsView DataContext="{Binding Reports}" />
             </TabItem>
         </TabControl>
     </DockPanel>
